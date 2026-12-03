@@ -5,7 +5,9 @@
 //
 // build:  g++ -O2 -o sandpile sandpile.cpp
 // run:    ./sandpile 5000
+//         ./sandpile 200000 pile.ppm   (saves a picture instead)
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -19,7 +21,7 @@ int main(int argc, char** argv) {
     }
 
     // the pile ends up roughly round, this is big enough to hold it
-    int size = (int)(std::sqrt((double)grains) * 0.85) + 11;
+    int size = (int)(std::sqrt((double)grains) * 0.9) + 21;
     if (size % 2 == 0) size++;
     std::vector<long> pile(size * size, 0);
     int mid = size / 2;
@@ -57,12 +59,39 @@ int main(int argc, char** argv) {
                 if (x > right) right = x;
             }
 
-    const char* look = " .o#";  // 0, 1, 2, 3 grains
-    for (int y = top; y <= bottom; y++) {
-        for (int x = left; x <= right; x++)
-            std::putchar(look[pile[y * size + x]]);
-        std::putchar('\n');
+    int w = right - left + 1, h = bottom - top + 1;
+
+    if (argc > 2) {
+        // save a picture instead. ppm is the simplest image format there is,
+        // most image viewers open it (or convert it to png online)
+        const unsigned char colors[4][3] = {
+            {20, 18, 40},     // 0 grains - night blue
+            {40, 160, 150},   // 1 - teal
+            {240, 190, 70},   // 2 - gold
+            {230, 90, 80},    // 3 - coral
+        };
+        int zoom = w < 300 ? 4 : (w < 800 ? 2 : 1);  // small piles get blown up so you can see them
+        FILE* out = std::fopen(argv[2], "wb");
+        if (!out) {
+            std::printf("couldn't open %s for writing\n", argv[2]);
+            return 1;
+        }
+        std::fprintf(out, "P6\n%d %d\n255\n", w * zoom, h * zoom);
+        for (int y = top; y <= bottom; y++)
+            for (int zy = 0; zy < zoom; zy++)
+                for (int x = left; x <= right; x++)
+                    for (int zx = 0; zx < zoom; zx++)
+                        std::fwrite(colors[std::min(pile[y * size + x], 3L)], 1, 3, out);
+        std::fclose(out);
+        std::printf("saved %s (%dx%d)\n", argv[2], w * zoom, h * zoom);
+    } else {
+        const char* look = " .o#";  // 0, 1, 2, 3 grains
+        for (int y = top; y <= bottom; y++) {
+            for (int x = left; x <= right; x++)
+                std::putchar(look[std::min(pile[y * size + x], 3L)]);
+            std::putchar('\n');
+        }
     }
-    std::printf("\n%ld grains, tipped over %ld times\n", grains, tips);
+    std::printf("%ld grains, tipped over %ld times\n", grains, tips);
     return 0;
 }
